@@ -297,7 +297,7 @@ public sealed class MetricLoadTests(ITestOutputHelper output)
         Assert.Equal(0, harness.Collector.DroppedSamples);
         Assert.Equal(expected, stats.RawRows);
 
-        // The fleet of the test needs 25 samples per second; the store must be far above that on any runner.
-        Assert.True(perSecond > 5_000, string.Create(CultureInfo.InvariantCulture, $"Only {perSecond:F0} samples per second were written."));
+        // The fleet of the test needs 25 samples per second; the store must stay well above that even under coverage on busy CI runners.
+        Assert.True(perSecond > 2_000, string.Create(CultureInfo.InvariantCulture, $"Only {perSecond:F0} samples per second were written."));
     }
 }

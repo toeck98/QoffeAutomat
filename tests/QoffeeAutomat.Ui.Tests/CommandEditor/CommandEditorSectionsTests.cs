@@ -58,6 +58,7 @@ public sealed class CommandEditorSectionsTests : BunitContext, IAsyncLifetime
         cut.Find("[data-testid=secret-input-other]").Change(true);
         cut.Find("[data-testid=field-condition-session]").Change(SessionRequirements.Locked);
         cut.Find("[data-testid=field-window-enabled]").Change(true);
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=window-day-input-mon]")), Patience);
         cut.Find("[data-testid=window-day-input-mon]").Change(true);
         cut.Find("[data-testid=window-day-input-fri]").Change(true);
         cut.Find("[data-testid=editor-save]").Click();
