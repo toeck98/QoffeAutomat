@@ -132,10 +132,13 @@ public sealed class FleetActionTests
         return agent.RequestsOf(MessageTypes.Run).Any(frame => frame.GetProperty("command").GetString() == FleetActionService.UpdateCommand);
     }
 
-    /// <summary>Plays an agent that installs its update: it receives the command, says bye, and comes back with the new version.</summary>
+    /// <summary>Plays an agent that installs its update: it receives the command, answers it, says bye, and comes back with the new version.</summary>
     private static async Task InstallAsync(ScriptedAgentLink agent, string version)
     {
-        await TestWait.UntilAsync(() => GotUpdate(agent), "the agent " + agent.Id + " to receive the update command", 15000);
+        await TestWait.UntilAsync(
+            () => GotUpdate(agent) && agent.RunsAnswered >= agent.RequestsOf(MessageTypes.Run).Length,
+            "the agent " + agent.Id + " to receive and answer the update command",
+            15000);
         await agent.GoOfflineAsync(ByeReasons.Update);
         agent.Version = version;
         await agent.ReconnectAsync();

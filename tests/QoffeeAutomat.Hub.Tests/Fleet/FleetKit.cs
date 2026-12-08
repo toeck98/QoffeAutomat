@@ -499,6 +499,7 @@ internal sealed class ScriptedAgentLink : IAsyncDisposable
     private string _rev;
     private string[] _metrics;
     private TaskCompletionSource? _runHold;
+    private int _runsAnswered;
     private ScriptedAgentSocket _socket = new();
     private Task _serving = Task.CompletedTask;
 
@@ -525,6 +526,9 @@ internal sealed class ScriptedAgentLink : IAsyncDisposable
     public IReadOnlyList<JsonElement> Requests => [.. _requests];
 
     public JsonElement[] RequestsOf(string type) => [.. _requests.Where(frame => HubTestLink.TypeOf(frame) == type)];
+
+    /// <summary>Number of <c>run</c> requests whose result frame has been queued on the socket.</summary>
+    public int RunsAnswered => Volatile.Read(ref _runsAnswered);
 
     /// <summary>The metrics of the newest <c>subscribe</c> that the hub sent: ids in order, or <c>*</c>.</summary>
     public string[] LastSubscribed()
@@ -653,6 +657,7 @@ internal sealed class ScriptedAgentLink : IAsyncDisposable
         if (RunError is { } code)
         {
             socket.SendText(ScriptedAgent.Fail(id, code));
+            _ = Interlocked.Increment(ref _runsAnswered);
             return;
         }
 
@@ -662,6 +667,7 @@ internal sealed class ScriptedAgentLink : IAsyncDisposable
             : "{\"run_id\":\"run-1\"}";
         using JsonDocument document = JsonDocument.Parse(data);
         socket.SendText(ScriptedAgent.Ok(id, document.RootElement.Clone()));
+        _ = Interlocked.Increment(ref _runsAnswered);
     }
 
     /// <summary>Keeps the answers to <c>run</c> back until <see cref="ReleaseRuns"/> is called, like a command that takes long.</summary>
