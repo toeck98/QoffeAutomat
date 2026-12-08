@@ -77,8 +77,13 @@ def paired(ha: HomeAssistant, agent: Agent) -> PairedAgent:
     flow = ha.http.call(
         "POST", base, {"handler": "qoffeeautomat", "show_advanced_options": False}
     )
-    assert flow["type"] == "form"
-    assert flow["step_id"] == "user"
+    assert flow["type"] == "menu", flow
+    assert flow["step_id"] == "user", flow
+    assert "manual" in flow["menu_options"], flow
+
+    flow = ha.http.call("POST", f"{base}/{flow['flow_id']}", {"next_step_id": "manual"})
+    assert flow["type"] == "form", flow
+    assert flow["step_id"] == "manual", flow
 
     flow = ha.http.call(
         "POST",

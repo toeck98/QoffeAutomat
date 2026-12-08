@@ -68,7 +68,8 @@ jobs:
         run: docker compose -f tests/e2e/docker-compose.yml config --quiet
       - name: Run the end-to-end test
         # The hub scenario in tests/e2e/hub has its own stack and its own job below.
-        run: pytest tests/e2e --ignore=tests/e2e/hub -v
+        # Disable pytest-homeassistant-custom-component / pytest-socket so E2E tests can talk to Docker containers.
+        run: pytest tests/e2e --ignore=tests/e2e/hub -p no:homeassistant -p no:socket -v
       - name: Collect the container logs
         if: failure()
         run: |
@@ -120,7 +121,8 @@ jobs:
       - name: Validate the compose file
         run: docker compose -f tests/e2e/hub/docker-compose.yml config --quiet
       - name: Run the hub end-to-end test
-        run: pytest tests/e2e/hub -v
+        # Disable pytest-homeassistant-custom-component / pytest-socket so E2E tests can talk to Docker containers.
+        run: pytest tests/e2e/hub -p no:homeassistant -p no:socket -v
       - name: Collect the container logs
         if: failure()
         run: |
