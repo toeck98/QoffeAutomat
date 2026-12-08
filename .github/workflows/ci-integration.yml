@@ -128,10 +128,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The action is only published on its master branch, so the commit of that branch is
-      # pinned (taken on 2026-11-14).
+      # Pinned to the commit of the 2026.11.0 release tag so zizmor verifies an
+      # immutable ref instead of the moving master branch.
       - name: Run hassfest
-        uses: home-assistant/actions/hassfest@07f46fd2e19967768b5fd3000f91f857452b767c # master
+        uses: home-assistant/actions/hassfest@07f46fd2e19967768b5fd3000f91f857452b767c # 2026.11.0
 
   hacs:
     name: hacs validation

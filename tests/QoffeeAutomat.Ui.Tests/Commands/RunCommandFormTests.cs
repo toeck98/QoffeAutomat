@@ -154,7 +154,7 @@ public sealed class RunCommandFormTests : BunitContext, IAsyncLifetime
 
         cut.Find("[data-testid=run-again]").Click();
 
-        Assert.Equal("editing", Phase(cut));
+        cut.WaitForAssertion(() => Assert.Equal("editing", Phase(cut)), Patience);
         Assert.Empty(cut.FindAll("[data-testid=run-panel]"));
         cut.Find("form").Submit();
         cut.WaitForAssertion(() => Assert.Equal(2, _api.RunRequests.Count), Patience);
