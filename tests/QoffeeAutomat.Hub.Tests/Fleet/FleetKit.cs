@@ -259,6 +259,9 @@ internal sealed class FleetClient : IAsyncDisposable
         }
     }
 
+    /// <summary>Discards buffered frames that arrived before the most recent request result.</summary>
+    public void ClearUnread() => _unread.Clear();
+
     /// <summary>Fails the test when a frame arrives within the time.</summary>
     public async Task ExpectNoFrameAsync(int milliseconds = 300)
     {

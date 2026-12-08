@@ -215,6 +215,8 @@ public sealed class FleetLinkTests
         _ = await client.NextWhereAsync(frame => FleetClient.TypeOf(frame) == MessageTypes.State && Reads(frame, 1));
 
         _ = FleetClient.DataOf(await client.RequestAsync(FleetClient.Subscribe(AgentA)));
+        // Discard any state frames that were already in flight before the empty subscription took effect.
+        client.ClearUnread();
         agent.SendState(("cpu.usage", ScriptedAgentLink.Number(2)));
 
         await client.ExpectNoFrameAsync();
