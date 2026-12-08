@@ -160,7 +160,11 @@ public sealed class HubLinkService : IHostedService, IDisposable
         Task pending;
         lock (_pendingGate)
         {
-            _pendingStop?.Cancel();
+            if (Volatile.Read(ref _disposed) == 0)
+            {
+                _pendingStop?.Cancel();
+            }
+
             pending = _pending;
         }
 
@@ -280,7 +284,7 @@ public sealed class HubLinkService : IHostedService, IDisposable
     {
         lock (_pendingGate)
         {
-            if (Volatile.Read(ref _stopped) != 0)
+            if (Volatile.Read(ref _stopped) != 0 || Volatile.Read(ref _disposed) != 0)
             {
                 return;
             }
@@ -356,6 +360,7 @@ public sealed class HubLinkService : IHostedService, IDisposable
             lock (_pendingGate)
             {
                 _pendingStop?.Dispose();
+                _pendingStop = null;
             }
         }
     }
