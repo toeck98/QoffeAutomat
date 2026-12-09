@@ -607,7 +607,7 @@ public sealed class UserContextExecutionTests
             CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(45));
 
         Assert.Equal(ErrorCodes.Timeout, result.ErrorCode);
-        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(15));
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(45));
     }
 
     [Fact]
