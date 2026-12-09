@@ -73,7 +73,7 @@ CSRF_HEADER = {"X-QoffeeAutomat-Csrf": "1"}
 LIBRARY_DIR = Path(__file__).with_name("library")
 COMMAND_ID = "hub_echo"
 SENSOR_ID = "hub_marker"
-PROFILE_ID = "e2e-fleet"
+PROFILE_ID = "e2e_fleet"
 FLEET_TAG = "e2e"
 HUB_VARIABLE_VALUE = "Hub-hello"
 

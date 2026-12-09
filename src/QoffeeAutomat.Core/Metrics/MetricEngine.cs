@@ -119,7 +119,14 @@ public sealed class MetricEngine : IAsyncDisposable, IDisposable
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            _loop ??= Task.Run(() => RunAsync(_stop.Token));
+            if (_loop is not null)
+            {
+                return;
+            }
+
+            // ConfigLoadService loads sensors and metric overrides after DI constructs the engine.
+            RebuildCatalog();
+            _loop = Task.Run(() => RunAsync(_stop.Token));
         }
     }
 
