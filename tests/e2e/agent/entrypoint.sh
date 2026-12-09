@@ -31,6 +31,9 @@ if [ ! -e "$DATA_DIR/config/settings.json" ]; then
   fi
 fi
 
+# The real Linux platform enforces owner-only (0700) permissions on data directories (D-017).
+chmod 700 "$DATA_DIR" "$DATA_DIR/config"
+
 # E2E_AGENT_PLATFORM=linux runs the real Linux platform (T804); the default is the simulated platform.
 dotnet /app/QoffeeAutomat.Agent.dll \
   --platform "${E2E_AGENT_PLATFORM:-simulated}" --data-dir "$DATA_DIR" --ui-port 8480 --link-port 8481 &

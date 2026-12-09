@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using QoffeeAutomat.Core.IO;
 using QoffeeAutomat.Core.Platform;
 
@@ -18,9 +20,11 @@ public sealed class SimulatedPlatformInfo : IPlatformInfo, IDisposable
     private static readonly string[] DefaultMacAddresses = ["02:00:00:00:00:01"];
 
     private readonly string? _agentIdFile;
+    private readonly IReadOnlyList<string>? _configuredMacAddresses;
     private readonly IFileOperations _files;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _agentId;
+    private string[]? _derivedMacAddresses;
     private int _bootNumber = 1;
 
     /// <summary>Creates the info object.</summary>
@@ -37,7 +41,7 @@ public sealed class SimulatedPlatformInfo : IPlatformInfo, IDisposable
         ArgumentException.ThrowIfNullOrEmpty(hostname);
 
         Hostname = hostname;
-        MacAddresses = macAddresses ?? DefaultMacAddresses;
+        _configuredMacAddresses = macAddresses;
         _agentIdFile = agentIdFile;
         _files = fileOperations ?? FileOperations.Instance;
     }
@@ -46,7 +50,7 @@ public sealed class SimulatedPlatformInfo : IPlatformInfo, IDisposable
     public string Hostname { get; }
 
     /// <inheritdoc />
-    public IReadOnlyList<string> MacAddresses { get; }
+    public IReadOnlyList<string> MacAddresses => _configuredMacAddresses ?? Volatile.Read(ref _derivedMacAddresses) ?? DefaultMacAddresses;
 
     /// <inheritdoc />
     public OsInfo Os { get; } = new("simulated", "1.0", "x64");
@@ -82,14 +86,16 @@ public sealed class SimulatedPlatformInfo : IPlatformInfo, IDisposable
                 if (Guid.TryParse(existing, out Guid parsed))
                 {
                     _agentId = parsed.ToString("D", CultureInfo.InvariantCulture);
+                    Volatile.Write(ref _derivedMacAddresses, [DeriveMac(_agentId)]);
                     return _agentId;
                 }
             }
 
             string created = Guid.NewGuid().ToString("D", CultureInfo.InvariantCulture);
-            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(created + "\n");
+            byte[] bytes = Encoding.UTF8.GetBytes(created + "\n");
             await AtomicFile.WriteAsync(_files, _agentIdFile, bytes, ownerOnly: false, cancellationToken).ConfigureAwait(false);
             _agentId = created;
+            Volatile.Write(ref _derivedMacAddresses, [DeriveMac(created)]);
             return created;
         }
         finally
@@ -102,5 +108,11 @@ public sealed class SimulatedPlatformInfo : IPlatformInfo, IDisposable
     public void Dispose()
     {
         _gate.Dispose();
+    }
+
+    private static string DeriveMac(string agentId)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(agentId));
+        return string.Create(CultureInfo.InvariantCulture, $"02:{hash[0]:X2}:{hash[1]:X2}:{hash[2]:X2}:{hash[3]:X2}:{hash[4]:X2}");
     }
 }
