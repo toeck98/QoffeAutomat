@@ -53,15 +53,24 @@ internal static class HubLinkRig
     }
 
     /// <summary>Waits until <c>/status</c> reports a state of the hub link.</summary>
-    public static async Task<HubLinkStatus> UntilStatusAsync(HubLinkService service, string state)
+    public static Task<HubLinkStatus> UntilStatusAsync(HubLinkService service, string state)
+    {
+        return UntilStatusAsync(
+            service,
+            status => string.Equals(status.State, state, StringComparison.Ordinal),
+            "the hub state '" + state + "'");
+    }
+
+    /// <summary>Waits until <c>/status</c> satisfies <paramref name="predicate"/>.</summary>
+    public static async Task<HubLinkStatus> UntilStatusAsync(HubLinkService service, Func<HubLinkStatus, bool> predicate, string description)
     {
         DateTime deadline = DateTime.UtcNow + TestWait.DefaultTimeout;
         HubLinkStatus status = await service.GetStatusAsync(CancellationToken.None);
-        while (!string.Equals(status.State, state, StringComparison.Ordinal))
+        while (!predicate(status))
         {
             if (DateTime.UtcNow > deadline)
             {
-                Assert.Fail("Timed out waiting for the hub state '" + state + "'; it is '" + status.State + "' (" + status.Detail + ").");
+                Assert.Fail("Timed out waiting for " + description + "; it is '" + status.State + "' (" + status.Detail + ").");
             }
 
             await Task.Delay(20);
@@ -279,10 +288,13 @@ public sealed class HubLinkTests
         _ = await store.UpdateAsync(current => current is null ? null : current with { Fingerprint = HubLinkRig.WrongFingerprint() }, CancellationToken.None);
         await first.CloseAsync();
 
-        HubLinkStatus status = await HubLinkRig.UntilStatusAsync(HubLinkRig.ServiceOf(host), HubLinkStates.Disconnected);
-        await Task.Delay(300);
+        HubLinkStatus status = await HubLinkRig.UntilStatusAsync(
+            HubLinkRig.ServiceOf(host),
+            current => current.State == HubLinkStates.Disconnected
+                && current.Detail is not null
+                && current.Detail.Contains("certificate", StringComparison.OrdinalIgnoreCase),
+            "the hub link to report the rejected certificate");
         Assert.Equal(1, hub.Accepted);
-        status = await HubLinkRig.ServiceOf(host).GetStatusAsync(CancellationToken.None);
         Assert.Equal(HubLinkStates.Disconnected, status.State);
         Assert.Contains("certificate", status.Detail, StringComparison.OrdinalIgnoreCase);
 

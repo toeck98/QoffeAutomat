@@ -359,9 +359,13 @@ internal sealed class RunningHost : IDisposable
 
     public RunningHost(SessionHostClient client)
     {
+        Client = client;
         client.Connected += (_, _) => _connected.TrySetResult();
         Exit = Task.Run(() => client.RunAsync(_cancel.Token));
     }
+
+    /// <summary>The running SessionHost client.</summary>
+    public SessionHostClient Client { get; }
 
     /// <summary>Completes with the exit code of the client.</summary>
     public Task<int> Exit { get; }

@@ -113,6 +113,18 @@ public sealed class MetricEngine : IAsyncDisposable, IDisposable
         }
     }
 
+    /// <summary>Number of active metric subscriptions.</summary>
+    public int SubscriptionCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _subscriptions.Count;
+            }
+        }
+    }
+
     /// <summary>Starts the background scheduler. Calling it twice has no effect.</summary>
     public void Start()
     {

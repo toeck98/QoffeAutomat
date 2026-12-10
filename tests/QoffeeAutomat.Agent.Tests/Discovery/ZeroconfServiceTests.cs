@@ -123,7 +123,9 @@ public sealed class ZeroconfServiceTests : IDisposable
 
         await TestWait.UntilAsync(() => factory.OpenCount == 1, "the multicast transport to be opened");
         FakeMdnsTransport transport = factory.Last!;
-        await TestWait.UntilAsync(() => transport.Sent.Count >= 1, "the announcement");
+        await TestWait.UntilAsync(
+            () => transport.Sent.Count >= 1 && network.WatcherCount == baselineWatchers + 1,
+            "the announcement and network watch");
         DecodedMessage announcement = DecodedMessage.Parse(transport.Sent[0].Data);
         DecodedRecord service = Assert.Single(announcement.Answers, record => record.Type == 33);
         Assert.Equal("Study-PC._qoffeeautomat._tcp.local.", service.Name);
@@ -143,13 +145,15 @@ public sealed class ZeroconfServiceTests : IDisposable
         await using var agent = CreateAgent(services => UseResponderOn(services, factory));
         MdnsServiceAdvertiser advertiser = agent.Services.GetRequiredService<MdnsServiceAdvertiser>();
         FakeNetworkChangeSource network = agent.Services.GetRequiredService<FakeNetworkChangeSource>();
-        await TestWait.UntilAsync(() => advertiser.IsAdvertising, "the announcement");
+        await TestWait.UntilAsync(() => advertiser.IsAdvertising && network.WatcherCount >= 1, "the announcement and network watch");
         FakeMdnsTransport transport = factory.Last!;
         int watchersWhileOn = network.WatcherCount;
 
         await SaveSettingsAsync(agent, "Study-PC", zeroconf: false);
 
-        await TestWait.UntilAsync(() => !advertiser.IsAdvertising && transport.IsDisposed, "the withdrawal");
+        await TestWait.UntilAsync(
+            () => !advertiser.IsAdvertising && transport.IsDisposed && network.WatcherCount == watchersWhileOn - 1,
+            "the withdrawal and network watch disposal");
         Assert.True(transport.IsDisposed);
         Assert.All(DecodedMessage.Parse(transport.Sent[^1].Data).Answers, record => Assert.Equal(0u, record.Ttl));
         Assert.Equal(watchersWhileOn - 1, network.WatcherCount);

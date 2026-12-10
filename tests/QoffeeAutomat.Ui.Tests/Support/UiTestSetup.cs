@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using QoffeeAutomat.Ui.Components.Api;
 using QoffeeAutomat.Ui.Components.Pages.Dashboard;
 using QoffeeAutomat.Ui.Components.Pages.History;
@@ -12,7 +13,7 @@ namespace QoffeeAutomat.Ui.Tests.Support;
 internal static class UiTestSetup
 {
     /// <summary>Sets the context up: loose JavaScript, the fakes, English texts and quick intervals.</summary>
-    public static void Register(BunitContext context, IAgentApi api, FakeBrowserInterop browser, Action<DashboardOptions>? configure = null)
+    public static void Register(BunitContext context, IAgentApi api, FakeBrowserInterop browser, Action<DashboardOptions>? configure = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -46,6 +47,12 @@ internal static class UiTestSetup
         context.Services.AddSingleton(new CommandEditorOptions { UseMonaco = false, ValidationDelay = TimeSpan.FromHours(1) });
 
         context.Services.AddQoffeeAutomatUi();
+        if (time is not null)
+        {
+            context.Services.RemoveAll<TimeProvider>();
+            context.Services.AddSingleton(time);
+        }
+
         context.Services.GetRequiredService<Localizer>().SetLanguage("en");
     }
 

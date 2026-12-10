@@ -174,12 +174,13 @@ public sealed class AgentGatewayTests
         Assert.Equal(15, IntervalsOf(agent.Link.ReceivedOf(MessageTypes.Subscribe)[^1])[metrics[1]]);
 
         // A demand of a subscription that was disposed does nothing.
+        int beforeDispose = SubscribeCount(agent);
         subscription.Dispose();
         subscription.Update(MetricDemand.Live([metrics[0]]));
-        int count = SubscribeCount(agent);
-        await UntilSubscribeCountAsync(agent, count);
-        await Task.Delay(200);
+        await UntilSubscribeCountAsync(agent, beforeDispose + 1);
         Assert.Empty(MetricsOf(agent.Link.ReceivedOf(MessageTypes.Subscribe)[^1]));
+        await Task.Delay(200);
+        Assert.Equal(beforeDispose + 1, SubscribeCount(agent));
     }
 
     [Fact]
@@ -191,10 +192,12 @@ public sealed class AgentGatewayTests
         using IMetricSubscription subscription = rig.Gateway.SubscribeMetrics(agent.Id, MetricDemand.Live(metrics));
         await UntilSubscribeCountAsync(agent, 1);
 
-        int dials = agent.Link.Dials;
+        long previousConnectionId = rig.Gateway.GetPresence(agent.Id).ConnectionId;
         await Task.Run(() => agent.Platform.Power.Simulate(PowerEventKind.Sleep));
 
-        await TestWait.UntilAsync(() => agent.Link.Dials > dials && rig.Gateway.GetPresence(agent.Id).Online, "the agent to dial again");
+        await TestWait.UntilAsync(
+            () => rig.Gateway.GetPresence(agent.Id) is { Online: true } presence && presence.ConnectionId != previousConnectionId,
+            "the agent to reconnect on a new session");
         await UntilSubscribeCountAsync(agent, 2);
         Assert.Equal(metrics.Order(StringComparer.Ordinal), MetricsOf(agent.Link.ReceivedOf(MessageTypes.Subscribe)[^1]));
         await TestWait.UntilAsync(() => rig.Gateway.GetState(agent.Id) is not null, "the live state after the reconnect");
@@ -220,7 +223,7 @@ public sealed class AgentGatewayTests
     [Fact]
     public async Task Too_many_subscriptions_or_metrics_are_refused()
     {
-        var options = new GatewayOptions { MaxSubscriptionsPerAgent = 2, MaxMetricsPerDemand = 3, HandshakeTimeout = TimeSpan.FromMilliseconds(500) };
+        var options = new GatewayOptions { MaxSubscriptionsPerAgent = 2, MaxMetricsPerDemand = 3, HandshakeTimeout = TimeSpan.FromSeconds(5) };
         await using GatewayRig rig = await GatewayRig.StartAsync(options);
 
         using IMetricSubscription first = rig.Gateway.SubscribeMetrics("agent-a", MetricDemand.Live(["a", "b"]));
@@ -310,9 +313,11 @@ public sealed class AgentGatewayTests
             command => command.GetProperty("id").GetString() == SimulatedAgent.CommandId);
 
         // The same revision after a reconnect is a cache hit: no second get_manifest.
-        int dials = agent.Link.Dials;
+        long previousConnectionId = rig.Gateway.GetPresence(agent.Id).ConnectionId;
         await Task.Run(() => agent.Platform.Power.Simulate(PowerEventKind.Sleep));
-        await TestWait.UntilAsync(() => agent.Link.Dials > dials && rig.Gateway.GetPresence(agent.Id).Online, "the agent to dial again");
+        await TestWait.UntilAsync(
+            () => rig.Gateway.GetPresence(agent.Id) is { Online: true } presence && presence.ConnectionId != previousConnectionId,
+            "the agent to reconnect on a new session");
         await Task.Delay(200);
         Assert.Single(agent.Link.ReceivedOf(MessageTypes.GetManifest));
 
@@ -332,7 +337,7 @@ public sealed class AgentGatewayTests
     [Fact]
     public async Task Events_of_an_agent_are_stored_newest_first_and_announced_to_observers_and_the_oldest_are_dropped()
     {
-        var options = new GatewayOptions { MaxEventsPerAgent = 3, HandshakeTimeout = TimeSpan.FromMilliseconds(500), CloseTimeout = TimeSpan.FromMilliseconds(500) };
+        var options = new GatewayOptions { MaxEventsPerAgent = 3, HandshakeTimeout = TimeSpan.FromSeconds(5), CloseTimeout = TimeSpan.FromSeconds(5) };
         await using GatewayRig rig = await GatewayRig.StartAsync(options);
         var observer = new RecordingObserver();
         using IDisposable observation = rig.Gateway.Observe(observer);
@@ -549,10 +554,16 @@ public sealed class AgentGatewayTests
         Assert.True(rig.Gateway.GetPresence(agent.Id).Online);
 
         // The link drops and the agent dials again with the new credential; the old one is revoked by now, so this only works with the new one.
-        int dials = agent.Link.Dials;
+        long previousConnectionId = rig.Gateway.GetPresence(agent.Id).ConnectionId;
         await Task.Run(() => agent.Platform.Power.Simulate(PowerEventKind.Sleep));
-        await TestWait.UntilAsync(() => agent.Link.Dials > dials && rig.Gateway.GetPresence(agent.Id).Online, "the agent to be back with the new credential");
-        Assert.Equal(HubLinkStates.Connected, (await agent.Services.GetRequiredService<HubLinkService>().GetStatusAsync(CancellationToken.None)).State);
+        await TestWait.UntilAsync(
+            () => rig.Gateway.GetPresence(agent.Id) is { Online: true } presence && presence.ConnectionId != previousConnectionId,
+            "the agent to be back with the new credential");
+        HubLinkService hubLink = agent.Services.GetRequiredService<HubLinkService>();
+        await TestWait.UntilAsync(
+            () => hubLink.GetStatusAsync(CancellationToken.None).GetAwaiter().GetResult().State == HubLinkStates.Connected,
+            "the agent hub link to report connected");
+        Assert.Equal(HubLinkStates.Connected, (await hubLink.GetStatusAsync(CancellationToken.None)).State);
     }
 
     [Fact]

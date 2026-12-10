@@ -25,13 +25,14 @@ public sealed class AgentLinkProtocolTests
         int maxUnsolicitedResults = 16,
         int maxStateMetrics = 5000,
         int sendQueueCapacity = 128,
+        TimeSpan? handshakeTimeout = null,
         TimeSpan? sendTimeout = null,
         IReadOnlyList<string>? features = null)
     {
         return new GatewayOptions
         {
-            HandshakeTimeout = TimeSpan.FromMilliseconds(500),
-            CloseTimeout = TimeSpan.FromMilliseconds(300),
+            HandshakeTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(5),
+            CloseTimeout = TimeSpan.FromSeconds(5),
             SendTimeout = sendTimeout ?? TimeSpan.FromSeconds(10),
             RequestTimeout = TimeSpan.FromSeconds(10),
             MaxFrameBytes = maxFrameBytes,
@@ -120,7 +121,7 @@ public sealed class AgentLinkProtocolTests
     [Fact]
     public async Task An_agent_that_does_not_speak_first_is_closed_with_4400()
     {
-        await using GatewayRig rig = await StartAsync();
+        await using GatewayRig rig = await StartAsync(Options(handshakeTimeout: TimeSpan.FromMilliseconds(500)));
         (ScriptedAgentSocket socket, Task serving) = Serve(rig);
 
         await AssertClosedWithAsync(socket, serving, CloseCodes.BadRequest);
@@ -351,8 +352,8 @@ public sealed class AgentLinkProtocolTests
     {
         GatewayOptions options = new()
         {
-            HandshakeTimeout = TimeSpan.FromMilliseconds(500),
-            CloseTimeout = TimeSpan.FromMilliseconds(300),
+            HandshakeTimeout = TimeSpan.FromSeconds(5),
+            CloseTimeout = TimeSpan.FromSeconds(5),
             RequestTimeout = TimeSpan.FromSeconds(10),
             RunTimeout = TimeSpan.FromSeconds(10),
             MaxPendingRequests = 2,
@@ -510,6 +511,7 @@ public sealed class AgentLinkProtocolTests
         Assert.Equal(6, replaced.Values["m.a"].GetInt32());
 
         // The observers saw the three frames in order, the first and the last as snapshots.
+        await TestWait.UntilAsync(() => observer.States.Count == 3, "the observer to see all three state frames");
         Assert.Equal([true, false, true], observer.States.Select(update => update.IsSnapshot));
         Assert.Equal([1000L, 2000L, 3000L], observer.States.Select(update => update.Ts));
 

@@ -39,8 +39,8 @@ internal sealed class RolloutRig : IAsyncDisposable
     /// <summary>Short timings and the feature <c>config_sync</c>; the frame limit can be lowered to force several <c>config_documents</c> frames.</summary>
     public static GatewayOptions Options(int maxFrameBytes = 1024 * 1024) => new()
     {
-        HandshakeTimeout = TimeSpan.FromMilliseconds(500),
-        CloseTimeout = TimeSpan.FromMilliseconds(500),
+        HandshakeTimeout = TimeSpan.FromSeconds(5),
+        CloseTimeout = TimeSpan.FromSeconds(5),
         RequestTimeout = TimeSpan.FromSeconds(10),
         RunTimeout = TimeSpan.FromSeconds(20),
         MaxFrameBytes = maxFrameBytes,

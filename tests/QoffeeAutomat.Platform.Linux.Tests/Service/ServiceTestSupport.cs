@@ -188,8 +188,9 @@ internal sealed class FakeCommandRunner : ICommandRunner
 internal sealed class FakeSignalSource : ILogindSignalSource
 {
     private readonly Channel<LogindSignal> _channel = Channel.CreateUnbounded<LogindSignal>();
+    private int _watches;
 
-    public int Watches { get; private set; }
+    public int Watches => Volatile.Read(ref _watches);
 
     public void Send(LogindSignal signal) => _channel.Writer.TryWrite(signal);
 
@@ -197,7 +198,7 @@ internal sealed class FakeSignalSource : ILogindSignalSource
 
     public async IAsyncEnumerable<LogindSignal> WatchAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        Watches++;
+        Interlocked.Increment(ref _watches);
         await foreach (LogindSignal signal in _channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
         {
             yield return signal;
@@ -208,28 +209,51 @@ internal sealed class FakeSignalSource : ILogindSignalSource
 /// <summary>A lock that remembers whether it was released, and tells the shared log.</summary>
 internal sealed class FakeLock : IDisposable
 {
-    private readonly List<string> _log;
+    private readonly Action<string> _record;
+    private volatile bool _released;
 
-    public FakeLock(List<string> log)
+    public FakeLock(Action<string> record)
     {
-        _log = log;
+        _record = record;
     }
 
-    public bool Released { get; private set; }
+    public bool Released => _released;
 
     public void Dispose()
     {
-        Released = true;
-        _log.Add("lock released");
+        _released = true;
+        _record("lock released");
     }
 }
 
 /// <summary>An inhibitor that hands out <see cref="FakeLock"/>s, or refuses.</summary>
 internal sealed class FakeInhibitor : ILogindInhibitor
 {
-    public List<string> Log { get; } = [];
+    private readonly object _gate = new();
+    private readonly List<string> _log = [];
+    private readonly List<FakeLock> _locks = [];
 
-    public List<FakeLock> Locks { get; } = [];
+    public IReadOnlyList<string> Log
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _log];
+            }
+        }
+    }
+
+    public IReadOnlyList<FakeLock> Locks
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _locks];
+            }
+        }
+    }
 
     public bool Refuse { get; set; }
 
@@ -237,14 +261,26 @@ internal sealed class FakeInhibitor : ILogindInhibitor
     {
         if (Refuse)
         {
-            Log.Add("lock refused");
+            Record("lock refused");
             return ValueTask.FromResult<IDisposable?>(null);
         }
 
-        var held = new FakeLock(Log);
-        Locks.Add(held);
-        Log.Add("lock acquired");
+        var held = new FakeLock(Record);
+        lock (_gate)
+        {
+            _locks.Add(held);
+            _log.Add("lock acquired");
+        }
+
         return ValueTask.FromResult<IDisposable?>(held);
+    }
+
+    private void Record(string entry)
+    {
+        lock (_gate)
+        {
+            _log.Add(entry);
+        }
     }
 }
 

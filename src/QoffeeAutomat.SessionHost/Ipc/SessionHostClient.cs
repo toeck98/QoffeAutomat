@@ -94,6 +94,7 @@ public sealed class SessionHostClient
     private readonly IMetricChangeSource? _changes;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<SessionLoginTokenMessage>> _tokenRequests = new(StringComparer.Ordinal);
     private volatile Func<SessionMessage, Task>? _send;
+    private volatile int _subscribedMetricCount;
 
     /// <summary>Creates the client.</summary>
     /// <param name="options">The settings.</param>
@@ -302,6 +303,9 @@ public sealed class SessionHostClient
             _tokenRequests.TryRemove(requestId, out _);
         }
     }
+
+    /// <summary>Number of user metrics currently subscribed on the active session connection.</summary>
+    public int SubscribedMetricCount => _subscribedMetricCount;
 
     /// <summary>Connects and serves until the agent asks for the end, the token is cancelled or the peers are incompatible.</summary>
     /// <param name="cancellationToken">Ends the client; processes of runs in flight are killed.</param>
@@ -586,6 +590,7 @@ public sealed class SessionHostClient
                         // Replaces the subscription: the first values follow at once, the sampler delivers the rest at the
                         // interval of each metric; an empty list stops the sampling.
                         SessionMetricsStateMessage? first = sampler.Subscribe(subscription.MetricIds);
+                        _subscribedMetricCount = sampler.Subscribed.Count;
                         if (first is not null)
                         {
                             await SendAsync(first).ConfigureAwait(false);
@@ -624,6 +629,7 @@ public sealed class SessionHostClient
             // Whatever ended the connection: nothing can be sent any more, and the runs in flight lose their reader, so their
             // process trees are killed.
             _send = null;
+            _subscribedMetricCount = 0;
             watching?.Dispose();
             await stop.CancelAsync().ConfigureAwait(false);
             await Task.WhenAll(runs).ConfigureAwait(false);

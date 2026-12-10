@@ -363,8 +363,8 @@ public sealed class SessionIpcTests
         await harness.NextSessionReadyAsync();
 
         // The agent drops the connection (as a restart of the service would); the session host connects again.
+        // Do not poll for a transient !IsReady state here: the 50 ms reconnect can finish before the next poll tick.
         harness.Manager.GetConnection(SessionHarness.SessionId)!.Dispose();
-        await TestWait.UntilAsync(() => !harness.Bridge.State.IsReady, "the session to stop being ready");
         await harness.NextSessionReadyAsync();
 
         Assert.True(harness.Bridge.State.IsReady);
