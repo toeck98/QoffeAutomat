@@ -99,10 +99,12 @@ jobs:
         run: dotnet build --no-restore --configuration Release -warnaserror
       - name: Test with coverage
         # The browser smoke test (Category=E2E) needs the published agent and Chromium; the ui-e2e job runs it.
+        # Hang timeout is 360s because QoffeeAutomat.Hub.Tests disables parallelization and MetricLoadTests
+        # simulates 2 hours (162k samples / 1,560 SQLite commits) under Coverlet on windows-latest.
         run: >-
           dotnet test --no-build --configuration Release
           -p:ExcludeE2E=true
-          --blame-hang-timeout 180s
+          --blame-hang-timeout 360s
           --collect:"XPlat Code Coverage"
           --results-directory TestResults
           --logger "trx;LogFileName=test-results.trx"
