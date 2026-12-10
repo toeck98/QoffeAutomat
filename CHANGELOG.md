@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2](https://github.com/toeck98/QoffeeAutomat/compare/v0.2.1...v0.2.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **ci:** eliminate timing race conditions across async test suites ([#137](https://github.com/toeck98/QoffeeAutomat/issues/137)) ([501330c](https://github.com/toeck98/QoffeeAutomat/commit/501330c44ebdb6e0d7cd4702b15a63bf4520359d))
+* **ci:** parse unquoted ha-app version in release workflow and wait for gateway observer ([#135](https://github.com/toeck98/QoffeeAutomat/issues/135)) ([6a77a1c](https://github.com/toeck98/QoffeeAutomat/commit/6a77a1ce3492cfd3a519928dc423e3db93dce4ac))
+
 ## [0.2.1](https://github.com/toeck98/QoffeeAutomat/compare/v0.2.0...v0.2.1) (2026-12-10)
 
 
