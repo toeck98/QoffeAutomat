@@ -990,7 +990,9 @@ public sealed class AudioDeviceTests
         _catalog.Outputs.Add(new AudioEndpoint("{bt}", "Bluetooth Speaker"));
         _catalog.Raise();
 
-        await TestWait.UntilAsync(() => OptionsOf(harness, SessionMetricIds.AudioOutputDevice) is { Count: 4 }, "the new device");
+        await TestWait.UntilAsync(
+            () => OptionsOf(harness, SessionMetricIds.AudioOutputDevice) is { Count: 4 } && Volatile.Read(ref changes) >= 1,
+            "the new device and UserMetricsChanged event");
         Assert.Contains("Bluetooth Speaker", OptionsOf(harness, SessionMetricIds.AudioOutputDevice)!);
         Assert.True(Volatile.Read(ref changes) >= 1, "The bridge must tell the metric engine, so that the manifest is built again.");
     }

@@ -115,12 +115,26 @@ public sealed class ConfigWatcherTests
         string good = await File.ReadAllTextAsync(path);
 
         await File.WriteAllTextAsync(path, "{ definitely not json");
-        await WaitUntilAsync(() => store.Problems.Count == 1);
+        await WaitUntilAsync(() =>
+        {
+            if (store.Problems.Count != 1)
+            {
+                return false;
+            }
+
+            lock (reported)
+            {
+                return reported.Count > 0;
+            }
+        });
 
         Assert.Equal("Good", store.Effective.GetDocument<CommandDocument>("my_command")!.Name);
         Assert.Equal(path, store.Problems[0].Path);
         Assert.Equal(ConfigProblemCodes.InvalidJson, store.Problems[0].Code);
-        Assert.NotEmpty(reported);
+        lock (reported)
+        {
+            Assert.NotEmpty(reported);
+        }
         Assert.False(subscription.Changes.TryRead(out _));
         Assert.Equal("{ definitely not json", await File.ReadAllTextAsync(path)); // never rewritten
 

@@ -173,10 +173,24 @@ public sealed class FleetLinkTests
         first.SendState(("cpu.usage", ScriptedAgentLink.Number(11)));
         second.SendState(("cpu.usage", ScriptedAgentLink.Number(22)));
 
-        JsonElement fromFirst = await client.NextWhereAsync(frame => FleetClient.TypeOf(frame) == MessageTypes.State && FleetClient.AgentOf(frame) == AgentA && Reads(frame, 11));
-        JsonElement fromSecond = await client.NextWhereAsync(frame => FleetClient.TypeOf(frame) == MessageTypes.State && FleetClient.AgentOf(frame) == AgentB && Reads(frame, 22));
-        Assert.Equal(AgentA, FleetClient.AgentOf(fromFirst));
-        Assert.Equal(AgentB, FleetClient.AgentOf(fromSecond));
+        // Both agents send over independent WebSockets, so the two state frames may reach the client in either order.
+        JsonElement? fromFirst = null;
+        JsonElement? fromSecond = null;
+        while (fromFirst is null || fromSecond is null)
+        {
+            JsonElement frame = await client.NextWhereAsync(candidate => FleetClient.TypeOf(candidate) == MessageTypes.State);
+            if (FleetClient.AgentOf(frame) == AgentA && Reads(frame, 11))
+            {
+                fromFirst = frame;
+            }
+            else if (FleetClient.AgentOf(frame) == AgentB && Reads(frame, 22))
+            {
+                fromSecond = frame;
+            }
+        }
+
+        Assert.Equal(AgentA, FleetClient.AgentOf(fromFirst.Value));
+        Assert.Equal(AgentB, FleetClient.AgentOf(fromSecond.Value));
 
         // Nowhere does a value of one agent travel under the id of the other.
         foreach (JsonElement frame in client.Frames.Where(frame => FleetClient.TypeOf(frame) == MessageTypes.State))

@@ -572,7 +572,7 @@ public sealed partial class SessionMetricsTests
         clock.Now += TimeSpan.FromMinutes(1);
         relay.Prune();
         Assert.Empty(relay.Subscribed);
-        await Task.Delay(500);
+        await TestWait.UntilAsync(() => host.Client.SubscribedMetricCount == 0, "the session host to apply the empty subscription");
         int reads = probe.ReadsOf(SessionMetricIds.WindowTitle);
         await Task.Delay(2800);
 

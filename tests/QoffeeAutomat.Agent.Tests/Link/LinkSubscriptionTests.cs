@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using QoffeeAutomat.Contracts.Link;
+using QoffeeAutomat.Core.Metrics;
 using QoffeeAutomat.Platform.Simulated;
 
 namespace QoffeeAutomat.Agent.Tests.Link;
@@ -195,9 +197,10 @@ public sealed class LinkSubscriptionTests
         await TestWait.UntilAsync(() => sampler.SampleCallCount >= whileOneIsLeft + 2, "sampling to go on for the second client");
 
         // The last client leaves: the engine stops.
+        MetricEngine engine = host.Agent.Services.GetRequiredService<MetricEngine>();
         await second.CloseAsync();
-        await TestWait.UntilAsync(() => host.Server.ConnectionCount == 0, "the second client to be removed");
-        await Task.Delay(500);
+        await TestWait.UntilAsync(() => host.Server.ConnectionCount == 0 && engine.SubscriptionCount == 0, "the second client and its subscription to be removed");
+        await engine.PollAsync(CancellationToken.None);
         int calls = sampler.SampleCallCount;
         int ids = sampler.SampledIdCount;
         await Task.Delay(2500);

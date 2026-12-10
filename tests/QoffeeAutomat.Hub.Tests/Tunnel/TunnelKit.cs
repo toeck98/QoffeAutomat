@@ -121,8 +121,8 @@ internal static class TunnelKit
     {
         return new GatewayOptions
         {
-            HandshakeTimeout = TimeSpan.FromMilliseconds(500),
-            CloseTimeout = TimeSpan.FromMilliseconds(500),
+            HandshakeTimeout = TimeSpan.FromSeconds(5),
+            CloseTimeout = TimeSpan.FromSeconds(5),
             RequestTimeout = requestTimeout ?? TimeSpan.FromSeconds(10),
             RunTimeout = TimeSpan.FromSeconds(20),
             StreamQueueCapacity = streamQueue,

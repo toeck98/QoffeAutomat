@@ -469,8 +469,8 @@ internal sealed class GatewayRig : IAsyncDisposable
     /// <summary>Timings that make a test fast: a short handshake, a short close wait and the limits of the specification otherwise.</summary>
     public static GatewayOptions FastOptions() => new()
     {
-        HandshakeTimeout = TimeSpan.FromMilliseconds(500),
-        CloseTimeout = TimeSpan.FromMilliseconds(500),
+        HandshakeTimeout = TimeSpan.FromSeconds(5),
+        CloseTimeout = TimeSpan.FromSeconds(5),
         RequestTimeout = TimeSpan.FromSeconds(10),
         RunTimeout = TimeSpan.FromSeconds(20),
     };

@@ -17,17 +17,18 @@ public sealed class OutboundConnectorTests
     {
         await using FakeHomeAssistant peer = await FakeHomeAssistant.StartAsync();
         peer.ExpectHello = false;
-        bool sessionStarted = false;
+        var sessionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using OutboundConnector connector = Create(peer, () => Endpoint(peer.Token), async (socket, token) =>
         {
-            sessionStarted = true;
+            sessionStarted.TrySetResult();
             return await HoldAsync(socket, token);
         });
 
         connector.Start();
         await UntilAsync(connector, OutboundLinkState.Connected);
+        await TestWait.WithTimeoutAsync(sessionStarted.Task, "the session to start");
 
-        Assert.True(sessionStarted);
+        Assert.True(sessionStarted.Task.IsCompletedSuccessfully);
         OutboundEndpoint dialled = Assert.Single(peer.Dials);
         Assert.Equal(FakeHomeAssistant.Url, dialled.Url.AbsoluteUri);
         Assert.Equal("Bearer " + peer.Token, Assert.Single(peer.Presented));
@@ -253,6 +254,15 @@ public sealed class OutboundConnectorTests
         await TestWait.UntilAsync(() => peer.Dials.Length >= 2, "two attempts");
         peer.Online = true;
         await UntilAsync(connector, OutboundLinkState.Connected);
+        await TestWait.UntilAsync(
+            () =>
+            {
+                lock (changes)
+                {
+                    return changes.Count > 0 && changes[^1].State == OutboundLinkState.Connected;
+                }
+            },
+            "the connected state change event");
 
         lock (changes)
         {

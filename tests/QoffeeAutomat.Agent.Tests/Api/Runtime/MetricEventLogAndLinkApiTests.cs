@@ -48,7 +48,8 @@ public sealed class MetricEventLogAndLinkApiTests
         Assert.NotNull(series["points"]![0]!["timestamp"]);
 
         // With the stream closed nobody wants the metric any more: sampling stops, so the history stops growing.
-        await Task.Delay(300);
+        await TestWait.UntilAsync(() => engine.SubscriptionCount == 0, "the SSE subscription to be disposed");
+        await engine.PollAsync(CancellationToken.None);
         int count = engine.GetHistory(id).Count;
         await Task.Delay(2500);
         Assert.Equal(count, engine.GetHistory(id).Count);

@@ -22,10 +22,11 @@ public sealed class LinkPageTests : BunitContext, IAsyncLifetime
 
     private readonly FakeAgentApi _api = new FakeAgentApi().SignedIn();
     private readonly FakeBrowserInterop _browser = new();
+    private readonly OffsetTimeProvider _clock = new();
 
     public LinkPageTests()
     {
-        UiTestSetup.Register(this, _api, _browser);
+        UiTestSetup.Register(this, _api, _browser, time: _clock);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -124,16 +125,18 @@ public sealed class LinkPageTests : BunitContext, IAsyncLifetime
     [Fact]
     public void The_code_disappears_when_it_expires_and_a_new_one_can_be_asked_for()
     {
-        _api.PairingLifetime = TimeSpan.FromMilliseconds(400);
+        _api.PairingLifetime = TimeSpan.FromMinutes(5);
         IRenderedComponent<LinkPage> cut = RenderPage(out IRenderedComponent<MudDialogProvider> dialogs);
         cut.Find("[data-testid=link-pair]").Click();
         dialogs.WaitForElement("[data-testid=pairing-code]", Patience);
 
+        _clock.Offset = TimeSpan.FromMinutes(6);
         dialogs.WaitForAssertion(() => Assert.NotNull(dialogs.Find("[data-testid=pairing-expired]")), Patience);
         Assert.Empty(dialogs.FindAll("[data-testid=pairing-code]"));
         Assert.Empty(dialogs.FindAll("[data-testid=pairing-fingerprint]"));
         Assert.Equal("expired", dialogs.Find("[data-testid=pairing-panel]").GetAttribute("data-state"));
 
+        _clock.Offset = TimeSpan.Zero;
         _api.PairingLifetime = TimeSpan.FromMinutes(5);
         _api.PairingCode = "654321";
         dialogs.Find("[data-testid=pairing-restart]").Click();
@@ -328,5 +331,18 @@ public sealed class LinkPageTests : BunitContext, IAsyncLifetime
         IRenderedComponent<LinkPage> cut = Render<LinkPage>();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=client-table], [data-testid=clients-none], [data-testid=error-message]")), Patience);
         return cut;
+    }
+
+    private sealed class OffsetTimeProvider : TimeProvider
+    {
+        private long _offsetTicks;
+
+        public TimeSpan Offset
+        {
+            get => TimeSpan.FromTicks(Interlocked.Read(ref _offsetTicks));
+            set => Interlocked.Exchange(ref _offsetTicks, value.Ticks);
+        }
+
+        public override DateTimeOffset GetUtcNow() => System.GetUtcNow() + Offset;
     }
 }
