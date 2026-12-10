@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/toeck98/QoffeeAutomat/compare/v0.2.0...v0.2.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **agent:** guard StopAsync cancel against concurrent dispose and wait for ha-parameter render ([#134](https://github.com/toeck98/QoffeeAutomat/issues/134)) ([d60bfe7](https://github.com/toeck98/QoffeeAutomat/commit/d60bfe7c020868a4a48dfbcfb3cd01e8cdb72457))
+* **ci:** fix e2e socket blocking, config flow menu step, and hotkey test race ([#132](https://github.com/toeck98/QoffeeAutomat/issues/132)) ([4424d9f](https://github.com/toeck98/QoffeeAutomat/commit/4424d9f117251600e973b21f46c1fcb2e235f962))
+
 ## [0.2.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.1.0...v0.2.0) (2026-12-08)
 
 
