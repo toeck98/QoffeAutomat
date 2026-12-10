@@ -29,7 +29,55 @@ if [ ! -e "$DATA_DIR/config/settings.json" ]; then
     esac
     sed -i "s/\"name\": \"E2E-PC\"/\"name\": \"$E2E_AGENT_NAME\"/" "$DATA_DIR/config/settings.json"
   fi
+  # On the real Linux platform PowerShell command actions are disabled by design (T803);
+  # replace the two seed commands with equivalent bash actions.
+  if [ "${E2E_AGENT_PLATFORM:-simulated}" = "linux" ]; then
+    cat > "$DATA_DIR/config/commands/e2e_echo.json" <<'EOF'
+{
+  "schemaVersion": 1,
+  "id": "e2e_echo",
+  "name": "E2E echo",
+  "description": "Greets by name; used by the end-to-end test to check variables and the response.",
+  "enabled": true,
+  "exposeToHa": true,
+  "runAs": "system",
+  "action": {
+    "type": "bash",
+    "source": "inline",
+    "code": "printf 'Hello %s x%s\n' \"$1\" \"$2\""
+  },
+  "parameters": [
+    { "name": "Name", "type": "string", "required": true },
+    { "name": "Count", "type": "int", "default": 1 }
+  ],
+  "timeoutSeconds": 30,
+  "captureOutput": true
+}
+EOF
+    cat > "$DATA_DIR/config/commands/e2e_ping.json" <<'EOF'
+{
+  "schemaVersion": 1,
+  "id": "e2e_ping",
+  "name": "E2E ping",
+  "description": "A button; the end-to-end test disables and enables it to see its entity vanish and return.",
+  "enabled": true,
+  "exposeToHa": true,
+  "runAs": "system",
+  "action": {
+    "type": "bash",
+    "source": "inline",
+    "code": "printf 'pong\n'"
+  },
+  "haControl": { "type": "button" },
+  "timeoutSeconds": 30,
+  "captureOutput": true
+}
+EOF
+  fi
 fi
+
+# The real Linux platform enforces owner-only (0700) permissions on data directories (D-017).
+chmod 700 "$DATA_DIR" "$DATA_DIR/config"
 
 # E2E_AGENT_PLATFORM=linux runs the real Linux platform (T804); the default is the simulated platform.
 dotnet /app/QoffeeAutomat.Agent.dll \

@@ -185,7 +185,9 @@ public sealed class HotkeyTests : IDisposable
         SessionHotkeyStatus status = Assert.Single(service.GetStatus());
         Assert.Equal("taken", status.Name);
         Assert.Equal(SessionHotkeyStates.Conflict, status.State);
-        Assert.Contains(h.Logger.Entries, entry => entry.Message.Contains("not active", StringComparison.Ordinal));
+        await TestWait.UntilAsync(
+            () => h.Logger.Entries.Any(entry => entry.Message.Contains("not active", StringComparison.Ordinal)),
+            "the conflict warning to be logged");
 
         await service.StopAsync(CancellationToken.None);
     }

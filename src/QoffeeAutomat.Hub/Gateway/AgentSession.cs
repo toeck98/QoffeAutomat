@@ -137,11 +137,11 @@ internal sealed class AgentSession : IAsyncDisposable
             HelloMessage? hello = await ReceiveHelloAsync().ConfigureAwait(false);
             if (hello is not null)
             {
-                // The answer first, so that the agent can start to talk; then this session replaces an older one of the same agent.
+                // The answer first, so that the agent can start to talk; then mark the session open before Attach announces it as online.
                 _ = Send(_gateway.CreateClientHello());
+                _established = true;
                 _gateway.Attach(this, hello);
                 attached = true;
-                _established = true;
                 _gateway.StartSynchronisation(this, hello.ManifestRev);
                 await ReceiveLoopAsync().ConfigureAwait(false);
             }

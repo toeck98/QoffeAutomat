@@ -221,7 +221,7 @@ public sealed class HubLinkService : IHostedService, IDisposable
 
         if (state.Phase == HubPhases.Revoked)
         {
-            return new HubLinkStatus(HubLinkStates.Revoked, tunnel, state.HubId, state.HubName, state.Url, _manager.Detail);
+            return new HubLinkStatus(HubLinkStates.Revoked, tunnel, state.HubId, state.HubName, state.Url, _manager.Detail ?? HubLinkManager.RevokedDetail);
         }
 
         OutboundConnector? connector = _connector;

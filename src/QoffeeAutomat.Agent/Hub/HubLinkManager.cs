@@ -331,6 +331,9 @@ public sealed class HubLinkManager
         }
     }
 
+    /// <summary>Default explanation shown when the hub has revoked this agent's credential.</summary>
+    internal const string RevokedDetail = "The hub revoked the credential of this agent. Join the hub again with a new enrollment string.";
+
     /// <summary>The hub answered the agent link with 401 and the code <c>revoked</c>: deletes the credential and remembers the state, so that the agent stops dialling.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that completes when the credential is gone.</returns>
@@ -342,7 +345,7 @@ public sealed class HubLinkManager
             cancellationToken).ConfigureAwait(false);
         if (stored is { Phase: HubPhases.Revoked })
         {
-            _detail = "The hub revoked the credential of this agent. Join the hub again with a new enrollment string.";
+            _detail = RevokedDetail;
             HubLog.Revoked(_logger);
             await RemoveLayerAsync(HubLeaveMode.Remove, "revoked", cancellationToken).ConfigureAwait(false);
             Changed?.Invoke(this, EventArgs.Empty);

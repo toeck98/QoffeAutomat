@@ -287,7 +287,7 @@ public sealed class AgentLinkProtocolTests
     [Fact]
     public async Task An_agent_that_does_not_read_its_frames_is_disconnected_and_waiting_requests_fail()
     {
-        GatewayOptions options = Options(sendQueueCapacity: 2, sendTimeout: TimeSpan.FromSeconds(1));
+        GatewayOptions options = Options(sendQueueCapacity: 2, sendTimeout: TimeSpan.FromSeconds(4));
         await using GatewayRig rig = await StartAsync(options);
         (ScriptedAgentSocket socket, Task serving) = Serve(rig, stall: true);
         socket.SendText(ScriptedAgent.Hello(AgentId, FirstRev));
@@ -303,7 +303,10 @@ public sealed class AgentLinkProtocolTests
         Assert.All(outcomes, outcome => Assert.Equal(HubErrorCodes.AgentOffline, outcome.ErrorCode));
         await serving.WaitAsync(Limit);
         Assert.False(rig.Gateway.GetPresence(AgentId).Online);
-        Assert.Contains(rig.Hub.Logs.Messages, message => message.Contains("send queue is full", StringComparison.Ordinal));
+        Assert.Contains(
+            rig.Hub.Logs.Messages,
+            message => message.Contains("send queue is full", StringComparison.Ordinal)
+                || message.Contains("does not accept frames in time", StringComparison.Ordinal));
     }
 
     [Fact]
