@@ -122,7 +122,7 @@ jobs:
           hub_image="ghcr.io/$owner/qoffeeautomat-hub"
           app_image="ghcr.io/$owner/qoffeeautomat-hub-app"
           app_config="packaging/hub/ha-app/config.yaml"
-          app_version="$(sed -n 's|^version:[[:space:]]*"\([^"]*\)".*|\1|p' "$app_config" | head -n 1)"
+          app_version="$(sed -n 's|^version:[[:space:]]*["'\'']*\([^"'\''[:space:]#]*\)["'\'']*.*|\1|p' "$app_config" | head -n 1)"
           echo "app=$app_version"
           if [ "$prerelease" = "false" ] && [ "$app_version" != "$version" ]; then
             echo "::error::$app_config ($app_version) must be $version."
