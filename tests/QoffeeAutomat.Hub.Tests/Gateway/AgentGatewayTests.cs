@@ -250,16 +250,25 @@ public sealed class AgentGatewayTests
         Assert.Equal(agent.ManifestSource.Current.Rev, online.ManifestRev);
         Assert.False(string.IsNullOrEmpty(online.BootId));
         Assert.Equal(agent.Id, online.Agent!.Id);
+        await TestWait.UntilAsync(
+            () => observer.Presence.Any(presence => presence.AgentId == agent.Id && presence.Online),
+            "the observer to record the online presence");
         Assert.Contains(observer.Presence, presence => presence.AgentId == agent.Id && presence.Online);
 
         await SleepWithoutReturnAsync(agent);
 
-        await TestWait.UntilAsync(() => !rig.Gateway.GetPresence(agent.Id).Online, "the agent to be offline");
+        await TestWait.UntilAsync(
+            () => !rig.Gateway.GetPresence(agent.Id).Online
+                && observer.Presence.Any(presence => !presence.Online && presence.PowerState == ByeReasons.Sleep),
+            "the agent to be offline and the observer to be notified");
         AgentPresence offline = rig.Gateway.GetPresence(agent.Id);
         Assert.Equal(ByeReasons.Sleep, offline.PowerState);
         Assert.Null(offline.ConnectedAt);
         Assert.NotNull(offline.LastSeenAt);
         Assert.Contains(observer.Presence, presence => !presence.Online && presence.PowerState == ByeReasons.Sleep);
+        await TestWait.UntilAsync(
+            () => rig.Hub.Service<AgentRegistry>().FindAsync(agent.Id, CancellationToken.None).GetAwaiter().GetResult()?.LastSeenAt is not null,
+            "the registry to record the last-seen timestamp");
         Assert.NotNull((await rig.Hub.Service<AgentRegistry>().FindAsync(agent.Id, CancellationToken.None))!.LastSeenAt);
 
         // The cached manifest stays while the agent is away.
