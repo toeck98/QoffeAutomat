@@ -156,7 +156,14 @@ public sealed class HubLinkService : IHostedService, IDisposable
         _networkWatch?.Dispose();
         _networkWatch = null;
 
-        await _stop.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await _stop.CancelAsync().ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Dispose raced with StopAsync during host teardown.
+        }
         Task pending;
         lock (_pendingGate)
         {

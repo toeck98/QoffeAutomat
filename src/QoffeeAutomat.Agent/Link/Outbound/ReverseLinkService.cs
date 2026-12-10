@@ -139,7 +139,14 @@ public sealed class ReverseLinkService : IHostedService, IDisposable
         _networkWatch?.Dispose();
         _networkWatch = null;
 
-        await _stop.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await _stop.CancelAsync().ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Dispose raced with StopAsync during host teardown.
+        }
         _settings?.Dispose();
         await _settingsPump.ConfigureAwait(false);
 
