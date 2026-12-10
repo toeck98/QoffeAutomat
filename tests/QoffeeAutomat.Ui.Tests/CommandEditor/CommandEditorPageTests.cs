@@ -79,6 +79,7 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
         string[] offered = [.. cut.Find("[data-testid=ha-type]").QuerySelectorAll("option").Select(option => option.GetAttribute("value")!)];
         Assert.Equal([HaControlTypes.None, HaControlTypes.Select, HaControlTypes.Number], offered);
         cut.Find("[data-testid=ha-type]").Change(HaControlTypes.Select);
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=ha-parameter]")), Patience);
         string[] parameters = [.. cut.Find("[data-testid=ha-parameter]").QuerySelectorAll("option").Select(option => option.GetAttribute("value")!)];
         Assert.Equal(["", "Profile"], parameters);
         cut.Find("[data-testid=ha-parameter]").Change("Profile");
